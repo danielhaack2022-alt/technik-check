@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Technik-Check</title>
+<meta name="claude:search" content="Videoanalyse für Krafttraining auf dem Handy. Man filmt direkt mit der Kamera oder lädt ein Video, die Seite zeichnet ein Skelett mit Gelenkwinkeln darüber, spielt es langsam, schnell oder Bild für Bild ab, zeigt den Winkelverlauf als Kurve und vergleicht zwei Videos nebeneinander. Dunkle Videobühne, große Bedienknöpfe. Auch: Bewegungsanalyse, Pose Estimation, Winkelmesser.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Technik-Check">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0c0d0e">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#17191b);--ink:light-dark(#16181a,#f1f2f2);--mut:light-dark(#5a6066,#a7adb2);--line:light-dark(#d5d9dc,#3a3f43);--btn:light-dark(#eceeef,#282c2f);--red:light-dark(#c8102e,#e2243f);--a:light-dark(#0062b8,#5cb3ff);--b:light-dark(#a86400,#ffc42e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:900px;margin:auto;padding-inline:16px}
+header{display:flex;align-items:center;gap:12px;padding-block:10px;flex-wrap:wrap}
+h1{font:700 26px/1.05 "Barlow Semi Condensed",system-ui,sans-serif;margin:0;margin-right:auto}
+h2{font:700 21px/1.1 "Barlow Semi Condensed",system-ui,sans-serif;margin:26px 0 8px}
+button,.file{font:600 16px/1.1 Barlow,system-ui,sans-serif;color:var(--ink);background:var(--btn);border:0;border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,.file:focus-within,input:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.main{background:var(--red);color:#fff}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.row>*{flex:1 1 auto}
+#stage{background:#0c0d0e;color:#fff}
+#panes{max-width:1240px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:3px}
+#panes.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pane{position:relative;height:56vh;height:56svh;min-height:300px;overflow:hidden}
+.two .pane.on{box-shadow:inset 0 4px 0 var(--c)}
+.pane video,.pane canvas{position:absolute;inset:0;width:100%;height:100%}
+.pane video{object-fit:contain}
+.fixing canvas{touch-action:none;cursor:grab}
+.empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;text-align:center;background:#0c0d0e}
+.empty svg{height:52%;max-width:100%}
+.empty p{margin:0;max-width:34ch;color:#cfd3d6}
+.pick{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.pick .file{min-width:130px}
+.empty .file:not(.main){background:#282c2f;color:#fff}
+.two .empty p{font-size:14px}
+.empty p.err{background:#c8102e;color:#fff;padding:8px 12px;border-radius:8px}
+.tag{position:absolute;left:8px;top:10px;font-weight:600;background:#0c0d0ecc;border-radius:6px;padding:3px 8px;font-size:14px;pointer-events:none}
+.busy{position:absolute;inset:auto 0 0 0;background:#0c0d0ee6;padding:12px 14px;font-weight:500}
+.bar{height:8px;background:#3a3f43;border-radius:4px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#fff}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red)}
+.time{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;color:var(--mut);font-size:15px;margin-top:-6px}
+#transport{display:grid;grid-template-columns:1fr 2fr 1fr;gap:8px;margin-top:8px}
+#transport button{min-height:54px;font-size:18px}
+#speeds{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+#speeds button{padding:8px 0}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-weight:500;color:var(--mut);font-size:14px;text-align:right;padding:4px 2px}
+th:first-child{text-align:left}
+td{border-top:1px solid var(--line);text-align:right;padding:2px}
+td:first-child{text-align:left}
+td button{background:none;padding:8px 4px;font-weight:500}
+td:first-child button{font-weight:600;justify-content:flex-start;text-align:left}
+tr.sel td:first-child button{color:var(--red);text-decoration:underline;text-underline-offset:4px}
+td.now{font:700 24px/1 "Barlow Semi Condensed",system-ui,sans-serif}
+td .low{color:var(--mut)}
+.ca{color:var(--a)}.cb{color:var(--b)}
+#chart{display:block;width:100%;height:210px;touch-action:pan-y;cursor:crosshair}
+#chart text{font:500 13px Barlow,system-ui,sans-serif;fill:var(--mut)}
+.note{color:var(--mut);font-size:15px;max-width:68ch}
+#msg{min-height:1.45em;margin:8px 0 0;font-weight:500}
+main{padding-bottom:48px}
+ul{padding-left:20px;max-width:68ch}li{margin:4px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Technik-Check</h1>
+  <button id="cmp" aria-pressed="false">Zwei Videos vergleichen</button>
+</header>
+<section id="stage" aria-label="Video"><div id="panes"></div></section>
+<main>
+  <p id="msg" role="status">Video laden, dann erscheinen Skelett und Winkel.</p>
+  <div id="tools" hidden>
+    <input id="scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="Position im Video">
+    <div class="time"><span id="tnow">0,00 s</span><span id="tend">0,00 s</span></div>
+    <div id="transport">
+      <button id="prev" aria-label="Ein Bild zurück">− Bild</button>
+      <button id="play" class="main">Abspielen</button>
+      <button id="next" aria-label="Ein Bild vor">+ Bild</button>
+    </div>
+    <h2>Tempo</h2>
+    <div id="speeds" role="group" aria-label="Tempo"></div>
+    <div id="link" class="row" hidden>
+      <button id="sync">Gleichen Moment setzen</button>
+      <button id="linked" aria-pressed="true">Gemeinsam abspielen</button>
+    </div>
+
+    <h2>Winkel</h2>
+    <table><thead><tr id="thead"></tr></thead><tbody id="rows"></tbody></table>
+    <p class="note">Innenwinkel, 180° ist gestreckt. Oberkörper und Schienbein: Neigung zur Senkrechten. „~“ heißt: Gelenk verdeckt oder unsicher erkannt. Tipp auf Min oder Max springt zum Bild.</p>
+    <div class="row">
+      <button id="side">Seite: automatisch</button>
+      <button id="fix" aria-pressed="false">Punkte korrigieren</button>
+    </div>
+    <div id="fixbar" hidden>
+      <p class="note">Punkt anfassen und verschieben. Korrigierst du dasselbe Gelenk in zwei Bildern mit höchstens 0,5 s Abstand, werden die Bilder dazwischen aufgefüllt.</p>
+      <div class="row"><button id="undo">Rückgängig</button><button id="clear">Alle Korrekturen löschen</button></div>
+    </div>
+
+    <h2 id="ctitle">Verlauf</h2>
+    <svg id="chart" role="img" aria-labelledby="ctitle"></svg>
+
+    <h2>Ausschnitt</h2>
+    <p class="note" id="range"></p>
+    <div class="row">
+      <button id="setin">Anfang hier</button><button id="setout">Ende hier</button><button id="full">Ganzes Video</button>
+    </div>
+    <div class="row">
+      <button id="rate" aria-label="Bilder pro Sekunde für die Analyse">30 Bilder/s</button>
+      <button id="run" class="main">Ausschnitt analysieren</button>
+    </div>
+    <div class="row"><label class="file main">Neu filmen<input id="recam" type="file" accept="video/*" capture="environment"></label><label class="file">Anderes Video laden<input id="refile" type="file" accept="video/*"></label></div>
+  </div>
+  <h2>So filmst du</h2>
+  <ul>
+    <li>Genau von der Seite, Handy fest auf Hüfthöhe, ganzer Körper samt Füßen im Bild.</li>
+    <li>Nur eine Person im Bild, heller Hintergrund, enge Kleidung.</li>
+    <li>Bei schnellen Übungen mit 60 Bildern pro Sekunde filmen.</li>
+  </ul>
+  <p class="note">Die Winkel sind Schätzwerte aus einem zweidimensionalen Bild und kein Messgerät. Videos bleiben auf diesem Gerät. Beim Schließen der Seite gehen Analyse und Korrekturen verloren.</p>
+</main>
+<script type="module">
+{
+const $=id=>document.getElementById(id);
+const ANG=[['knie','Knie'],['huefte','Hüfte'],['fuss','Sprunggelenk'],['rumpf','Oberkörper'],['schien','Schienbein'],['ellb','Ellbogen'],['schulter','Schulter']];
+// Punkt-Indizes links, rechts = +1
+const J={sh:11,el:13,wr:15,hip:23,kn:25,an:27,heel:29,toe:31};
+const BONES=[['sh','el'],['el','wr'],['sh','hip'],['hip','kn'],['kn','an'],['an','heel'],['heel','toe'],['an','toe']];
+const COL=['#5cb3ff','#ffc42e'];
+let two=false,linked=true,active=0,speed=1,playing=false,sel='knie',fixing=false,rate=30,busy=false,drag=null;
+
+const fig=`<svg viewBox="0 0 200 190" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M10 178H190" stroke="#4a5055" stroke-width="3"/><circle cx="104" cy="62" r="27" fill="#c8102e"/><circle cx="104" cy="62" r="18" stroke="#0c0d0e" stroke-width="2"/><circle cx="104" cy="62" r="5" fill="#e9ebec"/><circle cx="121" cy="36" r="13" fill="#e9ebec"/><path d="M108 64L62 116L122 120L104 170L136 172" stroke="#e9ebec" stroke-width="13"/><path d="M108 64L62 116L122 120L104 170L136 172" stroke="#c8102e" stroke-width="3"/><g fill="#fff" stroke="#c8102e" stroke-width="3"><circle cx="108" cy="64" r="5"/><circle cx="62" cy="116" r="5"/><circle cx="122" cy="120" r="5"/><circle cx="104" cy="170" r="5"/></g></svg>`;
+
+const P=[0,1].map(k=>{
+  const el=document.createElement('div');el.className='pane';el.style.setProperty('--c',COL[k]);
+  el.innerHTML=`<video playsinline muted preload="auto"></video><canvas></canvas><span class="tag" hidden></span>
+  <div class="empty">${fig}<p>${k?'Zweites Video, zum Beispiel die beste Wiederholung':'Eine Wiederholung von der Seite gefilmt, am besten unter 12 Sekunden'}</p><div class="pick"><label class="file main">Filmen<input id="cam${k}" type="file" accept="video/*" capture="environment"></label><label class="file">Aus Fotos laden<input id="file${k}" type="file" accept="video/*"></label></div></div>
+  <div class="busy" hidden><span></span><div class="bar"><i></i></div></div>`;
+  $('panes').append(el);
+  const p={k,el,v:el.querySelector('video'),c:el.querySelector('canvas'),tag:el.querySelector('.tag'),empty:el.querySelector('.empty'),busy:el.querySelector('.busy'),url:null,ready:false,dur:0,in:0,out:0,t0:0,fps:30,raw:[],pts:[],fix:[],hist:[],auto:0,side:-1,sync:0,series:{}};
+  for(const i of el.querySelectorAll('input'))i.onchange=e=>{load(p,e.target.files[0]);e.target.value=''};
+  el.addEventListener('pointerdown',()=>{if(two&&active!==k&&p.ready&&!busy){active=k;ui()}});
+  return p;
+});
+P[1].el.hidden=true;
+const cur=()=>P[active], other=()=>P[1-active];
+const coupled=()=>two&&linked&&P[0].ready&&P[1].ready;
+const say=t=>{$('msg').textContent=t};
+const num=(x,d=2)=>x.toFixed(d).replace('.',',');
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const once=(el,ev,ms)=>new Promise(r=>{const f=ok=>{clearTimeout(h);el.removeEventListener(ev,g);r(ok)},g=()=>f(true),h=setTimeout(()=>f(false),ms);el.addEventListener(ev,g)});
+
+/* ---------- Video laden ---------- */
+function note(p,t,err){p.busy.hidden=false;p.busy.firstElementChild.textContent=t;p.busy.querySelector('.bar').hidden=!!err;p.busy.style.background=err?'#c8102e':'';say(t)}
+const oops=m=>{const p=cur();busy=false;note(p,'Fehler: '+m+' – bitte Screenshot an Claude schicken.',1);ui();p.busy.hidden=false};
+addEventListener('error',e=>{if(!/ResizeObserver/.test(e.message))oops(e.message||'Skriptfehler')});
+addEventListener('unhandledrejection',e=>oops(e.reason?.message||String(e.reason)));
+async function load(p,file){
+  if(!file||busy)return;
+  pause();
+  if(p.url)URL.revokeObjectURL(p.url);p.url=null;
+  Object.assign(p,{ready:false,raw:[],pts:[],fix:[],hist:[],series:{},sync:0,side:-1});
+  p.empty.hidden=true;p.empty.querySelector('p').classList.remove('err');note(p,'Video wird geöffnet …');
+  const tryUrl=async(u,ms)=>{const got=once(p.v,'loadedmetadata',ms),bad=once(p.v,'error',ms);p.v.src=u;p.v.load();
+    p.v.play().then(()=>{if(!playing)p.v.pause()}).catch(()=>{}); // iPhone zeigt sonst kein erstes Bild
+    await Promise.race([got,bad]);return p.v.videoWidth>0};
+  p.url=URL.createObjectURL(file);
+  let ok=await tryUrl(p.url,6000);
+  if(!ok){ // Claude-App auf dem iPhone: blob-Videos gesperrt, als data-URL versuchen
+    note(p,'Zweiter Versuch, Video wird eingelesen …');
+    const d=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.onerror=()=>r(null);f.readAsDataURL(file)});
+    if(d){URL.revokeObjectURL(p.url);p.url=null;ok=await tryUrl(d,20000)}
+  }
+  if(!ok){p.busy.hidden=true;p.empty.hidden=false;const t=p.empty.querySelector('p');t.textContent='Video lässt sich in diesem Fenster nicht öffnen (Fehler '+(p.v.error?.code??'0')+'). Bitte Screenshot an Claude.';t.classList.add('err');say(t.textContent);ui();return}
+  p.v.pause();
+  if(p.v.readyState<2){const d=once(p.v,'seeked',4000);p.v.currentTime=.001;await d}
+  p.busy.hidden=true;
+  if(!isFinite(p.v.duration)){const d=once(p.v,'durationchange',3000);p.v.currentTime=1e6;await d;await once(p.v,'seeked',3000)}
+  p.dur=isFinite(p.v.duration)?p.v.duration:p.v.currentTime;
+  p.in=0;p.out=p.dur;p.ready=true;p.empty.hidden=true;active=p.k;
+  await seekWait(p,0);ui();
+  if(p.dur<=12)await analyse(p);
+  else say('Das Video ist länger als 12 Sekunden. Setze unten Anfang und Ende einer Wiederholung und tippe auf „Ausschnitt analysieren“.');
+}
+async function seekWait(p,t){
+  const v=p.v;t=clamp(t,0,Math.max(0,p.dur-.001));
+  if(Math.abs(v.currentTime-t)<1e-4&&v.readyState>=2)return;
+  let frame=Promise.resolve();
+  if(v.requestVideoFrameCallback)frame=new Promise(r=>{const h=setTimeout(r,120);v.requestVideoFrameCallback(()=>{clearTimeout(h);r()})});
+  const s=once(v,'seeked',3000);v.currentTime=t;await s;await frame;
+}
+
+/* ---------- Erkennung ---------- */
+let lm=null,stamp=0;
+async function bytes(url,onp){
+  const r=await fetch(url);if(!r.ok)throw Error(url+' '+r.status);
+  const rd=r.body.getReader(),parts=[];let n=0;
+  for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;onp(n)}
+  return new Uint8Array(await new Blob(parts).arrayBuffer());
+}
+async function detector(show){
+  if(lm)return lm;
+  const tot=21.9e6;let a=0,b=0,c=0;const up=()=>show(`Erkennung wird geladen: ${num((a+b+c)/1e6,1)} von 21,9 MB`,(a+b+c)/tot);
+  up();
+  const [mod,wasm,m1,m2]=await Promise.all([import('./lib/vision_bundle.js'),bytes('./lib/vision_wasm_internal.wasm',n=>{a=n;up()}),bytes('./lib/pose_model_1.b64.txt',n=>{b=n;up()}),bytes('./lib/pose_model_2.b64.txt',n=>{c=n;up()})]);
+  const dec=new TextDecoder(),bin=atob(dec.decode(m1).trim()+dec.decode(m2).trim()),model=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)model[i]=bin.charCodeAt(i);
+  show('Erkennung startet …',1);
+  const wurl=URL.createObjectURL(new Blob([wasm],{type:'application/wasm'}));
+  lm=await mod.PoseLandmarker.createFromOptions({wasmLoaderPath:new URL('./lib/vision_wasm_internal.js',location.href).href,wasmBinaryPath:wurl},{baseOptions:{modelAssetBuffer:model,delegate:'CPU'},runningMode:'VIDEO',numPoses:1});
+  return lm;
+}
+async function analyse(p){
+  if(busy||!p.ready)return;
+  pause();busy=true;ui();
+  const show=(t,f)=>{note(p,t);p.busy.querySelector('i').style.width=clamp(f*100,0,100)+'%'};
+  try{
+    const d=await detector(show);
+    await d.setOptions({runningMode:'VIDEO'}); // setzt die Verfolgung zurück
+    const len=p.out-p.in,fps=Math.min(rate,600/len),n=Math.max(1,Math.floor(len*fps));
+    const s=Math.min(1,720/Math.max(p.v.videoWidth,p.v.videoHeight));
+    const cv=document.createElement('canvas');cv.width=Math.round(p.v.videoWidth*s);cv.height=Math.round(p.v.videoHeight*s);
+    const g=cv.getContext('2d',{willReadFrequently:true});
+    Object.assign(p,{t0:p.in,fps,raw:[],pts:[],fix:[],hist:[],series:{}});
+    const base=stamp+1000;let hit=0;
+    for(let i=0;i<n;i++){
+      await seekWait(p,p.t0+(i+.5)/fps);
+      g.drawImage(p.v,0,0,cv.width,cv.height);
+      stamp=Math.round(base+i*1000/fps);
+      const r=d.detectForVideo(cv,stamp),q=r.landmarks[0];
+      p.raw.push(q?q.map(o=>({x:o.x,y:o.y,v:o.visibility??1})):null);
+      if(q)hit++;
+      r.close?.();
+      show(`Bild ${i+1} von ${n} wird analysiert`,(i+1)/n);
+      if(i%3===0)await new Promise(r=>setTimeout(r));
+    }
+    build(p);
+    await seekWait(p,p.t0+.5/fps);
+    say(!hit?'Keine Person erkannt. Achte darauf, dass der ganze Körper im Bild ist.':hit<n*.8?`Person nur in ${hit} von ${n} Bildern erkannt. Prüfe das Skelett vor dem Auswerten.`:'Fertig. Prüfe kurz, ob das Skelett auf den Gelenken sitzt.');
+    p.busy.hidden=true;
+  }catch(e){console.error(e);note(p,'Analyse fehlgeschlagen: '+(e?.message||e)+' – bitte Screenshot an Claude schicken.',1)}
+  busy=false;ui();
+}
+
+/* ---------- Auswertung ---------- */
+const med=a=>a.sort((x,y)=>x-y)[a.length>>1];
+function build(p){
+  const R=p.raw,n=R.length,used=[...Array(8).keys()].flatMap(i=>[[11,13,15,23,25,27,29,31][i],[12,14,16,24,26,28,30,32][i]]);
+  p.pts=R.map((f,i)=>{
+    if(!f)return null;const a=R[i-1],b=R[i+1];
+    return f.map((o,j)=>a&&b?{x:med([a[j].x,o.x,b[j].x]),y:med([a[j].y,o.y,b[j].y]),v:o.v}:{...o});
+  });
+  // Handkorrekturen, Lücken bis 0,5 s linear auffüllen
+  for(const j of used){
+    let last=-1;
+    for(let i=0;i<n;i++){
+      const m=p.fix[i]?.[j];if(!m||!p.pts[i])continue;
+      p.pts[i][j]={...m,v:1,m:1};
+      if(last>=0&&i-last>1&&(i-last)/p.fps<=.5){const a=p.fix[last][j];
+        for(let k=last+1;k<i;k++)if(p.pts[k]){const w=(k-last)/(i-last);p.pts[k][j]={x:a.x+(m.x-a.x)*w,y:a.y+(m.y-a.y)*w,v:1,m:1}}}
+      last=i;
+    }
+  }
+  let l=0,r=0;for(const f of R)if(f)for(const j of [11,23,25,27]){l+=f[j].v;r+=f[j+1].v}
+  p.auto=r>l?1:0;
+  p.series={};for(const [id] of ANG)p.series[id]=p.pts.map(f=>f?angle(p,f,id):null);
+}
+const sideOf=p=>p.side<0?p.auto:p.side;
+function angle(p,f,id){
+  const s=sideOf(p),W=p.v.videoWidth,H=p.v.videoHeight,q=n=>{const o=f[J[n]+s];return{x:o.x*W,y:o.y*H,v:o.v}};
+  const three=(a,b,c)=>{a=q(a);b=q(b);c=q(c);const u=[a.x-b.x,a.y-b.y],w=[c.x-b.x,c.y-b.y],m=Math.hypot(...u)*Math.hypot(...w);
+    return m?{d:Math.acos(clamp((u[0]*w[0]+u[1]*w[1])/m,-1,1))*180/Math.PI,v:Math.min(a.v,b.v,c.v)}:null};
+  const tilt=(lo,hi)=>{lo=q(lo);hi=q(hi);return{d:Math.abs(Math.atan2(hi.x-lo.x,lo.y-hi.y))*180/Math.PI,v:Math.min(lo.v,hi.v)}};
+  return {knie:()=>three('hip','kn','an'),huefte:()=>three('sh','hip','kn'),fuss:()=>three('kn','an','toe'),rumpf:()=>tilt('hip','sh'),schien:()=>tilt('an','kn'),ellb:()=>three('sh','el','wr'),schulter:()=>three('el','sh','hip')}[id]();
+}
+const idx=(p,t=p.v.currentTime)=>{if(!p.pts.length)return -1;const i=Math.round((t-p.t0)*p.fps-.5);return i<-1||i>p.pts.length?-1:clamp(i,0,p.pts.length-1)};
+const timeOf=(p,i)=>p.t0+(i+.5)/p.fps;
+function pose(p){
+  const i=idx(p);if(i<0)return null;
+  if(!playing)return p.pts[i];
+  const f=clamp((p.v.currentTime-p.t0)*p.fps-.5,0,p.pts.length-1),a=p.pts[Math.floor(f)],b=p.pts[Math.ceil(f)],w=f%1;
+  return a&&b?a.map((o,j)=>({x:o.x+(b[j].x-o.x)*w,y:o.y+(b[j].y-o.y)*w,v:Math.min(o.v,b[j].v),m:o.m&&b[j].m})):a||b;
+}
+function ext(p,id){let lo=null,hi=null;(p.series[id]||[]).forEach((a,i)=>{if(!a)return;if(!lo||a.d<lo.d)lo={...a,i};if(!hi||a.d>hi.d)hi={...a,i}});return{lo,hi}}
+
+/* ---------- Zeichnen ---------- */
+function box(p){const w=p.c.clientWidth,h=p.c.clientHeight,s=Math.min(w/p.v.videoWidth,h/p.v.videoHeight),W=p.v.videoWidth*s,H=p.v.videoHeight*s;return{x:(w-W)/2,y:(h-H)/2,W,H,w,h}}
+function draw(p){
+  const dpr=Math.min(3,devicePixelRatio||1),w=Math.round(p.c.clientWidth*dpr),h=Math.round(p.c.clientHeight*dpr);
+  if(p.c.width!==w||p.c.height!==h){p.c.width=w;p.c.height=h}
+  const g=p.c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
+  if(!p.ready||(busy&&!p.busy.hidden))return;
+  const f=pose(p);if(!f)return;
+  const b=box(p),s=sideOf(p),at=n=>{const o=f[J[n]+s];return{x:b.x+o.x*b.W,y:b.y+o.y*b.H,v:o.v,m:o.m}},c=COL[p.k];
+  g.lineCap='round';
+  for(const [m,n] of BONES){const a=at(m),z=at(n),low=Math.min(a.v,z.v)<.5;
+    for(const [st,lw] of [['#000a',6],[c,3]]){g.strokeStyle=st;g.lineWidth=lw;g.setLineDash(low?[5,7]:[]);g.beginPath();g.moveTo(a.x,a.y);g.lineTo(z.x,z.y);g.stroke()}}
+  g.setLineDash([]);
+  for(const n in J){const a=at(n);g.beginPath();g.arc(a.x,a.y,fixing?9:5,0,7);g.fillStyle=a.m?'#e2243f':a.v<.5?'#777':'#fff';g.fill();g.lineWidth=2;g.strokeStyle='#000';g.stroke()}
+  if(fixing)return;
+  const pos={knie:'kn',huefte:'hip',fuss:'an',rumpf:'sh',schien:'an',ellb:'el',schulter:'sh'};
+  const list=two?[sel]:[...new Set(['knie','huefte','fuss',sel==='schulter'?'schulter':'rumpf',sel])].filter(i=>!(sel==='schien'&&i==='fuss'));
+  g.font='600 17px Barlow,system-ui,sans-serif';g.textBaseline='middle';
+  const front=at('toe').x>=at('heel').x?1:-1;
+  for(const id of list){const a=angle(p,f,id);if(!a)continue;const q=at(pos[id]),t=(a.v<.5?'~':'')+Math.round(a.d)+'°',tw=g.measureText(t).width+12;
+    const back=id==='huefte'||id==='rumpf'||id==='schulter'?-1:1,dir=front*back;
+    const x=clamp(q.x+(dir>0?14:-14-tw),2,b.w-tw-2),y=clamp(q.y,14,b.h-14);
+    g.fillStyle=id===sel?'#c8102e':'#000c';g.beginPath();g.rect(x,y-13,tw,26);g.fill();g.fillStyle='#fff';g.fillText(t,x+6,y+1)}
+}
+const esc=s=>String(s);
+function table(){
+  const ps=two?P:[P[0]];
+  $('thead').innerHTML='<th>Gelenk</th>'+(two?'<th class="ca">Video 1</th><th class="cb">Video 2</th><th>Differenz</th>':'<th>Jetzt</th><th>Min</th><th>Max</th>');
+  const now=(p,id)=>{const i=idx(p);return i<0?null:p.series[id]?.[i]},f=a=>a?`<span class="${a.v<.5?'low':''}">${a.v<.5?'~':''}${Math.round(a.d)}°</span>`:'–';
+  $('rows').innerHTML=ANG.map(([id,n])=>{
+    let c;
+    if(two){const a=now(P[0],id),b=now(P[1],id);c=`<td class="now">${f(a)}</td><td class="now">${f(b)}</td><td>${a&&b?(Math.round(b.d)-Math.round(a.d)>0?'+':'')+(Math.round(b.d)-Math.round(a.d))+'°':'–'}</td>`}
+    else{const e=ext(P[0],id),j=(x,l)=>`<td>${x?`<button data-go="${x.i}" aria-label="${l} ${n}: zum Bild springen">${f(x)}</button>`:'–'}</td>`;c=`<td class="now">${f(now(P[0],id))}</td>`+j(e.lo,'Minimum')+j(e.hi,'Maximum')}
+    return `<tr class="${id===sel?'sel':''}"><td><button data-ang="${id}" aria-pressed="${id===sel}" style="background:none;color:inherit">${n}</button></td>${c}</tr>`}).join('');
+}
+let live=0;
+function nowCells(){ // beim Abspielen nur Zahlen tauschen
+  const t=performance.now();if(t-live<120)return;live=t;table();
+}
+let cx=null;
+function chart(){
+  const el=$('chart'),W=el.clientWidth||320,H=210,L=40,B=24,T=10,ps=(two?P:[P[0]]).filter(p=>p.pts.length);
+  $('ctitle').textContent='Verlauf '+ANG.find(a=>a[0]===sel)[1];
+  if(!ps.length){el.innerHTML=`<text x="0" y="24">Die Kurve erscheint nach der Analyse.</text>`;cx=null;return}
+  const zero=p=>two?p.sync:p.t0;let x0=1e9,x1=-1e9,lo=999,hi=-999;
+  for(const p of ps){x0=Math.min(x0,p.t0-zero(p));x1=Math.max(x1,timeOf(p,p.pts.length-1)-zero(p));for(const a of p.series[sel])if(a){lo=Math.min(lo,a.d);hi=Math.max(hi,a.d)}}
+  if(hi<lo){lo=0;hi=180}
+  const st=hi-lo>80?30:hi-lo>35?20:10;lo=Math.floor(lo/st)*st;hi=Math.max(lo+st,Math.ceil(hi/st)*st);
+  const X=t=>L+(t-x0)/Math.max(.01,x1-x0)*(W-L-8),Y=d=>T+(hi-d)/(hi-lo)*(H-T-B);
+  let s='';for(let d=lo;d<=hi;d+=st)s+=`<line x1="${L}" x2="${W-8}" y1="${Y(d)}" y2="${Y(d)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(d)+4}" text-anchor="end">${d}°</text>`;
+  s+=`<text x="${L}" y="${H-5}">${num(x0,1)} s</text><text x="${W-8}" y="${H-5}" text-anchor="end">${num(x1,1)} s</text>`;
+  for(const p of ps){let d='',pen=false;p.series[sel].forEach((a,i)=>{if(!a){pen=false;return}d+=(pen?'L':'M')+X(timeOf(p,i)-zero(p)).toFixed(1)+' '+Y(a.d).toFixed(1);pen=true});
+    s+=`<path d="${d}" fill="none" stroke="var(--${p.k?'b':'a'})" stroke-width="2.5" stroke-linejoin="round"/>`}
+  s+=`<line id="cur" y1="${T}" y2="${H-B}" stroke="var(--red)" stroke-width="2"/>`;
+  el.innerHTML=s;cx={X,x0,x1,L,W,zero};cursor();
+}
+function cursor(){const c=$('cur');if(!c||!cx)return;const p=cur(),x=clamp(cx.X(p.v.currentTime-cx.zero(p)),cx.L,cx.W-8);c.setAttribute('x1',x);c.setAttribute('x2',x)}
+function pos(){const p=cur();if(!p.ready)return;$('scrub').value=p.v.currentTime;$('tnow').textContent=num(p.v.currentTime)+' s';cursor()}
+function paint(){for(const p of P)if(!p.el.hidden)draw(p);pos()}
+function ui(){
+  const p=cur(),any=P.some(q=>q.ready);
+  $('tools').hidden=!any;$('panes').classList.toggle('two',two);$('panes').classList.toggle('fixing',fixing);P[1].el.hidden=!two;
+  $('cmp').textContent=two?'Nur ein Video':'Zwei Videos vergleichen';$('cmp').setAttribute('aria-pressed',two);
+  for(const q of P){q.el.classList.toggle('on',q.k===active);q.tag.hidden=!two||!q.ready;q.tag.textContent='Video '+(q.k+1)+(q.k===active?' · ausgewählt':'')}
+  $('scrub').max=p.dur||1;$('tend').textContent=num(p.dur||0)+' s';
+  $('play').textContent=playing?'Anhalten':'Abspielen';
+  $('link').hidden=!(two&&P[0].ready&&P[1].ready);$('linked').setAttribute('aria-pressed',linked);
+  $('side').textContent='Seite: '+(p.side<0?'automatisch'+(p.pts.length?p.auto?' (rechts)':' (links)':''):p.side?'rechts':'links');
+  $('fix').setAttribute('aria-pressed',fixing);$('fixbar').hidden=!fixing;$('undo').disabled=$('clear').disabled=!p.hist.length;
+  $('rate').textContent=rate+' Bilder/s';
+  $('range').textContent=(two?`Video ${active+1}: `:'')+`${num(p.in)} s bis ${num(p.out)} s`+(p.pts.length&&(Math.abs(p.t0-p.in)>.01||Math.abs(p.t0+p.pts.length/p.fps-p.out)>.1)?' (noch nicht neu analysiert)':'');
+  for(const b of document.querySelectorAll('#tools button,#tools input,#cmp,.empty input'))if(!['undo','clear'].includes(b.id))b.disabled=busy;
+  for(const b of $('speeds').children)b.setAttribute('aria-pressed',+b.dataset.s===speed);
+  table();chart();paint();
+}
+
+/* ---------- Abspielen ---------- */
+const partnerT=t=>t-cur().sync+other().sync;
+function go(t){const p=cur();p.v.currentTime=clamp(t,0,Math.max(0,p.dur-.001));if(coupled()){const o=other();o.v.currentTime=clamp(partnerT(t),0,o.dur-.001)}}
+function pause(){playing=false;for(const p of P)p.v.pause();$('play').textContent='Abspielen'}
+function start(){
+  const p=cur();if(!p.ready||busy)return;
+  if(fixing){fixing=false}
+  if(p.v.currentTime>=p.out-.05||p.v.currentTime<p.in-.05)go(p.in);
+  playing=true;
+  for(const q of coupled()?P:[p]){q.v.playbackRate=speed;q.v.play().catch(()=>{pause();say('Tippe noch einmal auf Abspielen.')})}
+  ui();requestAnimationFrame(tick);
+}
+function tick(){
+  if(!playing)return;
+  const p=cur();
+  if(p.v.currentTime>=p.out-.02||p.v.ended){go(p.in);p.v.play().catch(()=>{});if(coupled())other().v.play().catch(()=>{})}
+  else if(coupled()){const o=other(),want=partnerT(p.v.currentTime);
+    if(want<0||want>o.dur-.03)o.v.pause();
+    else{if(o.v.paused)o.v.play().catch(()=>{});if(!o.v.seeking&&Math.abs(o.v.currentTime-want)>.12)o.v.currentTime=want}}
+  paint();nowCells();requestAnimationFrame(tick);
+}
+function step(n){pause();const p=cur(),i=idx(p);go(i>=0?timeOf(p,clamp(i+n,0,p.pts.length-1)):p.v.currentTime+n/30)}
+for(const p of P)for(const ev of ['seeked','loadeddata'])p.v.addEventListener(ev,()=>{if(!playing&&!busy){paint();table()}});
+
+const SP=[.1,.25,.5,1,1.5,2];
+$('speeds').innerHTML=SP.map(s=>`<button id="sp${s*100}" data-s="${s}">${String(s).replace('.',',')}×</button>`).join('');
+$('speeds').onclick=e=>{const b=e.target.closest('button');if(!b)return;speed=+b.dataset.s;for(const p of P)p.v.playbackRate=speed;ui()};
+$('play').onclick=()=>{if(playing){pause();ui()}else start()};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('scrub').oninput=e=>{const t=+e.target.value;if(playing)pause();go(t);$('tnow').textContent=num(t)+' s'};
+$('cmp').onclick=()=>{pause();two=!two;if(!two)active=0;fixing=false;ui();if(two&&!P[1].ready)say('Lade rechts das zweite Video.')};
+$('sync').onclick=()=>{pause();for(const p of P)p.sync=p.v.currentTime;linked=true;say('Beide Videos laufen ab jetzt von diesem Moment aus gleichzeitig.');ui()};
+$('linked').onclick=()=>{pause();linked=!linked;say(linked?'Beide Videos laufen gemeinsam.':'Jedes Video läuft einzeln. Tippe ein Video an, um es zu steuern. Stelle in beiden denselben Moment ein, dann „Gleichen Moment setzen“.');ui()};
+$('side').onclick=()=>{const p=cur();p.side=p.side===-1?0:p.side===0?1:-1;if(p.raw.length)build(p);ui()};
+$('rate').onclick=()=>{rate=rate===30?60:rate===60?15:30;ui()};
+$('setin').onclick=()=>{const p=cur();p.in=Math.min(p.v.currentTime,p.out-.1);if(p.in<0)p.in=0;ui()};
+$('setout').onclick=()=>{const p=cur();p.out=Math.max(p.v.currentTime,Math.min(p.dur,p.in+.1));ui()};
+$('full').onclick=()=>{const p=cur();p.in=0;p.out=p.dur;ui()};
+$('run').onclick=()=>analyse(cur());
+$('refile').onchange=$('recam').onchange=e=>{load(cur(),e.target.files[0]);e.target.value=''};
+$('rows').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.ang){sel=b.dataset.ang;ui()}else{pause();go(timeOf(P[0],+b.dataset.go))}};
+
+/* ---------- Korrigieren ---------- */
+$('fix').onclick=()=>{const p=cur();if(!p.pts.length){say('Erst analysieren, dann korrigieren.');return}pause();fixing=!fixing;if(fixing){const i=idx(p);go(timeOf(p,Math.max(0,i)));$('stage').scrollIntoView({block:'start'})}ui()};
+$('undo').onclick=()=>{const p=cur(),h=p.hist.pop();if(!h)return;if(h.old)p.fix[h.i][h.j]=h.old;else delete p.fix[h.i][h.j];build(p);go(timeOf(p,h.i));ui()};
+$('clear').onclick=()=>{const p=cur();p.fix=[];p.hist=[];build(p);ui()};
+for(const p of P){
+  const xy=e=>{const r=p.c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+  p.c.onpointerdown=e=>{
+    if(!fixing||busy||p.k!==active)return;const i=idx(p),f=p.pts[i];if(!f)return;
+    const b=box(p),s=sideOf(p),[x,y]=xy(e);let best=null,bd=44;
+    for(const n in J){const j=J[n]+s,d=Math.hypot(b.x+f[j].x*b.W-x,b.y+f[j].y*b.H-y);if(d<bd){bd=d;best=j}}
+    if(best===null)return;
+    e.preventDefault();p.c.setPointerCapture(e.pointerId);
+    drag={p,i,j:best,x,y,ox:f[best].x,oy:f[best].y,b,old:p.fix[i]?.[best],moved:false};
+  };
+  p.c.onpointermove=e=>{if(!drag||drag.p!==p)return;const[x,y]=xy(e),d=drag;if(!d.moved&&Math.hypot(x-d.x,y-d.y)<3)return;d.moved=true;
+    (p.fix[d.i]??={})[d.j]={x:clamp(d.ox+(x-d.x)/d.b.W,0,1),y:clamp(d.oy+(y-d.y)/d.b.H,0,1)};build(p);draw(p);table()};
+  p.c.onpointerup=p.c.onpointercancel=()=>{if(drag?.p===p){if(drag.moved)p.hist.push({i:drag.i,j:drag.j,old:drag.old});drag=null;ui()}};
+}
+const pick=e=>{if(!cx||busy)return;pause();const r=$('chart').getBoundingClientRect(),t=cx.x0+(e.clientX-r.left-cx.L)/(cx.W-8-cx.L)*(cx.x1-cx.x0),p=cur();go(clamp(t+cx.zero(p),p.t0,p.out))};
+$('chart').onpointerdown=pick;$('chart').onpointermove=e=>{if(e.buttons)pick(e)};
+addEventListener('keydown',e=>{if(/INPUT|BUTTON/.test(e.target.tagName)||!cur().ready||busy)return;if(e.key===' '){e.preventDefault();$('play').click()}if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
+const ro=new ResizeObserver(()=>{chart();paint()});ro.observe($('panes'));
+try{navigator.serviceWorker?.register('sw.js').catch(()=>{})}catch(e){} // offline nutzbar, wo erlaubt
+ui();
+}
+</script>
+</body>
+</html>
