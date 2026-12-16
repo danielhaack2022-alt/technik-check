@@ -177,13 +177,16 @@ async function load(p,file){
     p.v.play().then(()=>{if(!playing)p.v.pause()}).catch(()=>{}); // iPhone zeigt sonst kein erstes Bild
     await Promise.race([got,bad]);return p.v.videoWidth>0};
   p.url=URL.createObjectURL(file);
-  let ok=await tryUrl(p.url,6000);
-  if(!ok){ // Claude-App auf dem iPhone: blob-Videos gesperrt, als data-URL versuchen
+  const log=[],evs=['loadstart','loadedmetadata','loadeddata','canplay','suspend','stalled','abort','emptied','error'],rec=e=>log.push(e.type);
+  for(const t of evs)p.v.addEventListener(t,rec);
+  let ok=await tryUrl(p.url,12000);
+  if(!ok&&file.size<80e6){ // Claude-App auf dem iPhone: blob-Videos gesperrt, als data-URL versuchen
     note(p,'Zweiter Versuch, Video wird eingelesen …');
     const d=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.onerror=()=>r(null);f.readAsDataURL(file)});
     if(d){URL.revokeObjectURL(p.url);p.url=null;ok=await tryUrl(d,20000)}
   }
-  if(!ok){p.busy.hidden=true;p.empty.hidden=false;const t=p.empty.querySelector('p');t.textContent='Video lässt sich in diesem Fenster nicht öffnen (Fehler '+(p.v.error?.code??'0')+'). Bitte Screenshot an Claude.';t.classList.add('err');say(t.textContent);ui();return}
+  if(!ok){p.busy.hidden=true;p.empty.hidden=false;const t=p.empty.querySelector('p');t.textContent='Video lässt sich nicht öffnen. Bitte Screenshot an Claude. [v4 · '+(file.type||'ohne Typ')+' · '+num(file.size/1e6,1)+' MB · Fehler '+(p.v.error?.code??0)+' '+(p.v.error?.message||'')+' · rs'+p.v.readyState+' ns'+p.v.networkState+' · '+(log.join(',')||'keine Ereignisse')+' · '+(navigator.userAgent.match(/(CriOS|FxiOS|EdgiOS|Version)\/[\d.]+|OS [\d_]+/g)||[]).join(' ')+']';t.classList.add('err');say(t.textContent);ui();return}
+  for(const t of evs)p.v.removeEventListener(t,rec);
   p.v.pause();
   if(p.v.readyState<2){const d=once(p.v,'seeked',4000);p.v.currentTime=.001;await d}
   p.busy.hidden=true;
